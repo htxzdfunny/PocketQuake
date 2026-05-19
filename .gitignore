@@ -5,6 +5,7 @@ build/
 captures/
 .externalNativeBuild/
 .cxx/
+gradle.properties
 
 # Local SDK and machine-specific config
 local.properties
@@ -39,3 +40,8 @@ Thumbs.db
 desktop.ini
 
 docs/
+AGENT.md
+PLAN.md
+LESSONS_LEARNED.md
+CLAUDE.md
+.claude/

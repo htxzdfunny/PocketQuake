@@ -1,0 +1,13 @@
+package top.qmqaq.pquake.data.model
+
+data class Epicenter(
+    val latitude: Double,
+    val longitude: Double,
+    val placeName: String,
+) {
+    init {
+        require(latitude in -90.0..90.0) { "Latitude must be between -90 and 90." }
+        require(longitude in -180.0..180.0) { "Longitude must be between -180 and 180." }
+        require(placeName.isNotBlank()) { "Place name must not be blank." }
+    }
+}

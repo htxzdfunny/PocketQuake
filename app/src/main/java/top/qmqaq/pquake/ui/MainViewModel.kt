@@ -1,0 +1,132 @@
+package top.qmqaq.pquake.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import top.qmqaq.pquake.core.service.ServiceState
+import top.qmqaq.pquake.data.SettingsStore
+import top.qmqaq.pquake.data.model.QuakeEvent
+import top.qmqaq.pquake.data.source.SourceStatus
+
+data class SettingsUiState(
+    val mockMode: Boolean = true,
+    val notificationsEnabled: Boolean = true,
+    val vibrationEnabled: Boolean = true,
+    val soundEnabled: Boolean = false,
+    val userLatitude: Double = Double.NaN,
+    val userLongitude: Double = Double.NaN,
+    val debugMode: Boolean = false,
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val settingsStore = SettingsStore(application)
+
+    val isServiceRunning: StateFlow<Boolean> = ServiceState.isRunning
+    val sourceStatus: StateFlow<SourceStatus?> = ServiceState.sourceStatus
+    val sourceStates: StateFlow<Map<String, SourceStatus>> = ServiceState.sourceStates
+    val latestEvent: StateFlow<QuakeEvent?> = ServiceState.latestEvent
+
+    private val _eventHistory = MutableStateFlow<List<QuakeEvent>>(emptyList())
+    val eventHistory: StateFlow<List<QuakeEvent>> = _eventHistory.asStateFlow()
+
+    private val _selectedEvent = MutableStateFlow<QuakeEvent?>(null)
+    val selectedEvent: StateFlow<QuakeEvent?> = _selectedEvent.asStateFlow()
+
+    private val _settingsState = MutableStateFlow(SettingsUiState())
+    val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            ServiceState.latestEvent.collect { event ->
+                if (event != null) {
+                    val current = _eventHistory.value.toMutableList()
+                    val existingIndex = current.indexOfFirst { it.canonicalId == event.canonicalId }
+                    if (existingIndex >= 0) {
+                        current[existingIndex] = event
+                    } else {
+                        current.add(0, event)
+                        if (current.size > MAX_HISTORY_SIZE) {
+                            current.removeAt(current.lastIndex)
+                        }
+                    }
+                    _eventHistory.value = current
+                }
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.mockMode.collect { value ->
+                _settingsState.value = _settingsState.value.copy(mockMode = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.notificationsEnabled.collect { value ->
+                _settingsState.value = _settingsState.value.copy(notificationsEnabled = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.vibrationEnabled.collect { value ->
+                _settingsState.value = _settingsState.value.copy(vibrationEnabled = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.soundEnabled.collect { value ->
+                _settingsState.value = _settingsState.value.copy(soundEnabled = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.userLatitude.collect { value ->
+                _settingsState.value = _settingsState.value.copy(userLatitude = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.userLongitude.collect { value ->
+                _settingsState.value = _settingsState.value.copy(userLongitude = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.debugMode.collect { value ->
+                _settingsState.value = _settingsState.value.copy(debugMode = value)
+            }
+        }
+    }
+
+    fun selectEvent(event: QuakeEvent) {
+        _selectedEvent.value = event
+    }
+
+    fun clearSelectedEvent() {
+        _selectedEvent.value = null
+    }
+
+    fun updateMockMode(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setMockMode(enabled) }
+    }
+
+    fun updateNotifications(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setNotificationsEnabled(enabled) }
+    }
+
+    fun updateVibration(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setVibrationEnabled(enabled) }
+    }
+
+    fun updateSound(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setSoundEnabled(enabled) }
+    }
+
+    fun updateUserLocation(latitude: Double, longitude: Double) {
+        viewModelScope.launch { settingsStore.setUserLocation(latitude, longitude) }
+    }
+
+    fun updateDebugMode(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setDebugMode(enabled) }
+    }
+
+    companion object {
+        private const val MAX_HISTORY_SIZE = 50
+    }
+}
