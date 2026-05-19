@@ -1,0 +1,41 @@
+# Gradle / Android build output
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local SDK and machine-specific config
+local.properties
+*.iml
+
+# Android Studio / IntelliJ local state
+.idea/
+
+# Generated packages and reports
+*.apk
+*.ap_
+*.aab
+*.aar
+*.dex
+*.class
+*.log
+
+# Signing keys and sensitive local files
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Kotlin / Java tool caches
+.kotlin/
+.kotlin_module
+out/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+docs/
