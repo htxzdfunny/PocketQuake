@@ -31,7 +31,7 @@ class FanRegionalParser(
         val placeName = stringField(data, "placeName", "place_name", "location") ?: ""
         val depthKm = doubleField(data, "depth", "depthKm") ?: 0.0
         val occurredAtMillis = stringField(data, "shockTime", "shock_time", "time")
-            ?.let { QuakeTimeParser.parseToEpochMillis(it) }
+            ?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
             ?: System.currentTimeMillis()
 
         val rawEventId = stringField(data, "eventId", "id", "event_id")

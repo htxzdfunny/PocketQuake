@@ -29,6 +29,7 @@ class EarthquakeEventMerger(
     private val magMatchThreshold: Double = 0.5,
     private val relaxedMagThreshold: Double = 0.8,
     private val maxCacheSize: Int = 500,
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val tag = "EventMerger"
     private val canonicalCache = LinkedHashMap<String, QuakeEvent>()
@@ -198,7 +199,7 @@ class EarthquakeEventMerger(
     }
 
     private fun evictExpired() {
-        val cutoff = System.currentTimeMillis() - 3_600_000L
+        val cutoff = nowMillis() - 3_600_000L
         val iterator = canonicalCache.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()

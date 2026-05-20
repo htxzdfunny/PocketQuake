@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import top.qmqaq.pquake.core.service.ServiceState
+import top.qmqaq.pquake.core.time.NtpDefaults
+import top.qmqaq.pquake.core.time.NtpTimeStatus
 import top.qmqaq.pquake.data.SettingsStore
 import top.qmqaq.pquake.data.model.QuakeEvent
 import top.qmqaq.pquake.data.source.SourceStatus
@@ -20,6 +22,8 @@ data class SettingsUiState(
     val userLatitude: Double = Double.NaN,
     val userLongitude: Double = Double.NaN,
     val debugMode: Boolean = false,
+    val ntpEnabled: Boolean = true,
+    val ntpServer: String = NtpDefaults.DEFAULT_SERVER,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,6 +33,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val sourceStatus: StateFlow<SourceStatus?> = ServiceState.sourceStatus
     val sourceStates: StateFlow<Map<String, SourceStatus>> = ServiceState.sourceStates
     val latestEvent: StateFlow<QuakeEvent?> = ServiceState.latestEvent
+    val ntpTimeStatus: StateFlow<NtpTimeStatus> = ServiceState.ntpTimeStatus
 
     private val _eventHistory = MutableStateFlow<List<QuakeEvent>>(emptyList())
     val eventHistory: StateFlow<List<QuakeEvent>> = _eventHistory.asStateFlow()
@@ -92,6 +97,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _settingsState.value = _settingsState.value.copy(debugMode = value)
             }
         }
+        viewModelScope.launch {
+            settingsStore.ntpEnabled.collect { value ->
+                _settingsState.value = _settingsState.value.copy(ntpEnabled = value)
+            }
+        }
+        viewModelScope.launch {
+            settingsStore.ntpServer.collect { value ->
+                _settingsState.value = _settingsState.value.copy(ntpServer = value)
+            }
+        }
     }
 
     fun selectEvent(event: QuakeEvent) {
@@ -124,6 +139,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateDebugMode(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setDebugMode(enabled) }
+    }
+
+    fun updateNtpEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setNtpEnabled(enabled) }
+    }
+
+    fun updateNtpServer(server: String) {
+        viewModelScope.launch { settingsStore.setNtpServer(server) }
     }
 
     companion object {

@@ -5,21 +5,17 @@ import java.util.Locale
 import java.util.TimeZone
 
 object QuakeTimeParser {
-    private val format12h by lazy {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-    }
+    private val chinaStandardTimeZone: TimeZone = TimeZone.getTimeZone("Asia/Shanghai")
 
-    private val format14h by lazy {
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-    }
+    fun parseChinaStandardTimeToEpochMillis(timeStr: String): Long? =
+        parseToEpochMillis(timeStr, chinaStandardTimeZone)
 
-    fun parseToEpochMillis(timeStr: String): Long? {
-        return format12h.parse(timeStr)?.time
-            ?: format14h.parse(timeStr)?.time
+    fun parseToEpochMillis(timeStr: String): Long? =
+        parseChinaStandardTimeToEpochMillis(timeStr)
+
+    private fun parseToEpochMillis(timeStr: String, timeZone: TimeZone): Long? {
+        return parseWithPattern(timeStr, "yyyy-MM-dd HH:mm:ss.SSS", timeZone)
+            ?: parseWithPattern(timeStr, "yyyy-MM-dd HH:mm:ss", timeZone)
     }
 
     fun formatEpochToUtcCompact(epochMillis: Long): String {
@@ -27,5 +23,13 @@ object QuakeTimeParser {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         return compact.format(java.util.Date(epochMillis))
+    }
+
+    private fun parseWithPattern(timeStr: String, pattern: String, timeZone: TimeZone): Long? {
+        val format = SimpleDateFormat(pattern, Locale.US).apply {
+            this.timeZone = timeZone
+            isLenient = false
+        }
+        return runCatching { format.parse(timeStr)?.time }.getOrNull()
     }
 }

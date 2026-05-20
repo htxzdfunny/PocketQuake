@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import top.qmqaq.pquake.core.time.DeviceTimeFormatter
 import top.qmqaq.pquake.data.model.QuakeEvent
 import top.qmqaq.pquake.domain.SeismicWaveCalculator
 import top.qmqaq.pquake.domain.UserLocation
@@ -188,6 +189,5 @@ private fun DetailRow(label: String, value: String) {
 }
 
 private fun formatDetailTimestamp(epochMillis: Long): String {
-    val sdf = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault())
-    return sdf.format(java.util.Date(epochMillis))
+    return DeviceTimeFormatter.formatDetailTimestamp(epochMillis)
 }

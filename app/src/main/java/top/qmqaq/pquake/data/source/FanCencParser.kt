@@ -25,7 +25,7 @@ class FanCencParser(
         val magnitude = data.magnitude
             ?: return ParseResult.Failure("Missing magnitude in FAN CENC message")
         val depth = data.depth?.toDouble() ?: 0.0
-        val occurredAtMillis = data.shockTime?.let { QuakeTimeParser.parseToEpochMillis(it) }
+        val occurredAtMillis = data.shockTime?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
             ?: System.currentTimeMillis()
 
         AppLog.i("FAN-CENC", "[$sourceName] 解析成功: id=$eventId M=$magnitude 位置=$placeName")

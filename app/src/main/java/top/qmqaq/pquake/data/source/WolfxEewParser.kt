@@ -37,7 +37,7 @@ class WolfxEewParser(
         val magnitude = doubleField(obj, "Magnitude", "Magunitude", "magnitude")
             ?: return ParseResult.Failure("Missing Magnitude in Wolfx EEW message")
         val depth = doubleField(obj, "Depth", "depth") ?: 0.0
-        val occurredAtMillis = QuakeTimeParser.parseToEpochMillis(originTime)
+        val occurredAtMillis = QuakeTimeParser.parseChinaStandardTimeToEpochMillis(originTime)
             ?: System.currentTimeMillis()
 
         AppLog.i("Wolfx", "[$sourceName] 解析成功: id=$eventId M=$magnitude 位置=$placeName")

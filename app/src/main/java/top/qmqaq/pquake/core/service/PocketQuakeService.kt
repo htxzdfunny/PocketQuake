@@ -10,11 +10,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.qmqaq.pquake.core.AppLog
 import top.qmqaq.pquake.core.notification.QuakeNotifier
+import top.qmqaq.pquake.core.time.NtpTimeSource
+import top.qmqaq.pquake.core.time.SntpClient
 import top.qmqaq.pquake.data.SettingsStore
+import top.qmqaq.pquake.data.model.QuakeEvent
+import top.qmqaq.pquake.data.source.EarthquakeEventMerger
 import top.qmqaq.pquake.data.source.FanCeaParser
 import top.qmqaq.pquake.data.source.FanCencParser
 import top.qmqaq.pquake.data.source.FanRegionalParser
@@ -24,6 +30,7 @@ import top.qmqaq.pquake.data.source.SourceConfig
 import top.qmqaq.pquake.data.source.SourceMessage
 import top.qmqaq.pquake.data.source.SourceStatus
 import top.qmqaq.pquake.data.source.WolfxEewParser
+import top.qmqaq.pquake.domain.WarningDecisionEngine
 
 class PocketQuakeService : Service() {
     private val tag = "Svc"
@@ -37,8 +44,12 @@ class PocketQuakeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + exceptionHandler)
     private lateinit var notifier: QuakeNotifier
     private lateinit var settingsStore: SettingsStore
+    private val warningDecisionEngine = WarningDecisionEngine()
+    private val ntpTimeSource = NtpTimeSource()
+    private val ntpClient = SntpClient()
     private var multiSourceManager: MultiSourceManager? = null
     private var isCollecting = false
+    private var isObservingTimeSettings = false
 
     override fun onCreate() {
         super.onCreate()
@@ -53,6 +64,7 @@ class PocketQuakeService : Service() {
         AppLog.i(tag, "服务 onStartCommand flags=$flags startId=$startId")
         if (!isCollecting) {
             isCollecting = true
+            observeTimeSettings()
             scope.launch { startListening() }
         }
         return START_STICKY
@@ -71,6 +83,10 @@ class PocketQuakeService : Service() {
     private suspend fun startListening() {
         val useMock = settingsStore.mockMode.first()
         AppLog.i(tag, "启动监听 mockMode=$useMock")
+        configureTimeSource(
+            ntpEnabled = settingsStore.ntpEnabled.first(),
+            ntpServer = settingsStore.ntpServer.first(),
+        )
 
         if (useMock) {
             listenToMockSource()
@@ -144,7 +160,11 @@ class PocketQuakeService : Service() {
 
         AppLog.i(tag, "创建 ${configs.size} 个数据源连接: ${configs.map { "${it.name} -> ${it.url}" }}")
         val sources = MultiSourceManager.createSources(configs)
-        multiSourceManager = MultiSourceManager(sources)
+        multiSourceManager = MultiSourceManager(
+            sources = sources,
+            merger = EarthquakeEventMerger(nowMillis = ntpTimeSource::nowMillis),
+            nowMillis = ntpTimeSource::nowMillis,
+        )
 
         startForegroundServiceNotification("已连接 ${configs.size} 个数据源")
 
@@ -159,7 +179,7 @@ class PocketQuakeService : Service() {
             onEvent = { event ->
                 AppLog.i(tag, "预警事件: ${event.canonicalId} ${event.magnitude.label} ${event.epicenter.placeName}")
                 ServiceState.updateLatestEvent(event)
-                notifier.notifyAlert(event)
+                notifyAlertIfFresh(event)
             },
             onFailure = { failure ->
                 AppLog.w(tag, "解析失败 [${failure.sourceName}]: ${failure.reason}")
@@ -174,10 +194,60 @@ class PocketQuakeService : Service() {
                 startForegroundServiceNotification("数据源状态：${message.status}")
             }
             is SourceMessage.Event -> {
-                ServiceState.updateLatestEvent(message.event)
-                notifier.notifyAlert(message.event)
+                val event = message.event.copy(receivedAtMillis = ntpTimeSource.nowMillis())
+                ServiceState.updateLatestEvent(event)
+                notifyAlertIfFresh(event)
             }
             is SourceMessage.ParseFailure -> Unit
+        }
+    }
+
+    private fun notifyAlertIfFresh(event: QuakeEvent) {
+        val decision = warningDecisionEngine.evaluate(event, ntpTimeSource.nowMillis())
+        if (decision.shouldNotify) {
+            notifier.notifyAlert(event)
+        } else {
+            AppLog.i(tag, "事件仅展示不通知: ${event.canonicalId} ${decision.reason}")
+        }
+    }
+
+    private fun observeTimeSettings() {
+        if (isObservingTimeSettings) return
+        isObservingTimeSettings = true
+        scope.launch {
+            combine(settingsStore.ntpEnabled, settingsStore.ntpServer) { enabled, server ->
+                enabled to server
+            }
+                .drop(1)
+                .collect { (enabled, server) ->
+                    configureTimeSource(enabled, server)
+                }
+        }
+    }
+
+    private suspend fun configureTimeSource(ntpEnabled: Boolean, ntpServer: String) {
+        if (!ntpEnabled) {
+            ntpTimeSource.disable(ntpServer)
+            ServiceState.updateNtpTimeStatus(ntpTimeSource.status)
+            AppLog.i(tag, "NTP 已关闭，使用系统时间")
+            return
+        }
+
+        ntpTimeSource.markSyncing(ntpServer)
+        ServiceState.updateNtpTimeStatus(ntpTimeSource.status)
+        runCatching {
+            ntpClient.sync(ntpServer)
+        }.onSuccess { result ->
+            ntpTimeSource.applySyncSuccess(result)
+            ServiceState.updateNtpTimeStatus(ntpTimeSource.status)
+            AppLog.i(tag, "NTP 同步成功 server=${result.server} offset=${result.offsetMillis}ms rtt=${result.roundTripMillis}ms")
+        }.onFailure { throwable ->
+            ntpTimeSource.applySyncFailure(
+                server = ntpServer,
+                message = throwable.message ?: "NTP sync failed",
+            )
+            ServiceState.updateNtpTimeStatus(ntpTimeSource.status)
+            AppLog.w(tag, "NTP 同步失败，回退系统时间: ${throwable.message}", throwable)
         }
     }
 

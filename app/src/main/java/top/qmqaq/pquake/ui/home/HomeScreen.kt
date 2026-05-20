@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import top.qmqaq.pquake.data.model.QuakeEvent
 import top.qmqaq.pquake.data.model.WarningLevel
 import top.qmqaq.pquake.data.source.SourceStatus
+import top.qmqaq.pquake.core.time.DeviceTimeFormatter
 import top.qmqaq.pquake.ui.MainViewModel
 import top.qmqaq.pquake.ui.theme.InfoBlue
 import top.qmqaq.pquake.ui.theme.SafeGreen
@@ -320,6 +321,5 @@ fun warningLevelColor(level: WarningLevel): Color = when (level) {
 }
 
 private fun formatTimestamp(epochMillis: Long): String {
-    val sdf = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
-    return sdf.format(java.util.Date(epochMillis))
+    return DeviceTimeFormatter.formatHomeTimestamp(epochMillis)
 }

@@ -1,8 +1,10 @@
 package top.qmqaq.pquake.data.source
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.qmqaq.pquake.domain.WarningDecisionEngine
 
 class FanParserTest {
 
@@ -170,22 +172,22 @@ class FanParserTest {
     // --- QuakeTimeParser ---
 
     @Test
-    fun quakeTimeParserParsesUtcEpochZeroCorrectly() {
-        val epoch = QuakeTimeParser.parseToEpochMillis("1970-01-01 00:00:00")
+    fun quakeTimeParserParsesChinaStandardTimeCorrectly() {
+        val epoch = QuakeTimeParser.parseChinaStandardTimeToEpochMillis("1970-01-01 08:00:00")
         assertEquals(0L, epoch)
     }
 
     @Test
-    fun quakeTimeParserParsesKnownUtcTimeCorrectly() {
-        val epoch = QuakeTimeParser.parseToEpochMillis("2026-05-18 21:44:25")
+    fun quakeTimeParserParsesKnownChinaStandardTimeCorrectly() {
+        val epoch = QuakeTimeParser.parseChinaStandardTimeToEpochMillis("2026-05-18 21:44:25")
         val expected = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
-            timeZone = java.util.TimeZone.getTimeZone("UTC")
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.parse("2026-05-18 21:44:25")!!.time
         assertEquals(expected, epoch)
     }
 
     @Test
-    fun fanCencParseUsesUtcTimeNotShanghai() {
+    fun fanCencParseUsesChinaStandardTimeNotUtc() {
         val payload = """{
             "Data": {
                 "eventId": "AU.test.timezone",
@@ -206,8 +208,95 @@ class FanParserTest {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
         }.parse("2026-01-01 00:00:00")!!.time
 
-        assertEquals(utcEpoch.toDouble(), event.occurredAtMillis.toDouble(), 0.0)
-        // Not equal to UTC+8 interpretation (would be 8 hours = 28_800_000 ms later)
-        assertTrue(event.occurredAtMillis != shanghaiEpoch)
+        assertEquals(shanghaiEpoch.toDouble(), event.occurredAtMillis.toDouble(), 0.0)
+        assertTrue(event.occurredAtMillis != utcEpoch)
+    }
+
+    @Test
+    fun fanCeaParseUsesChinaStandardTime() {
+        val payload = """{
+            "Data": {
+                "id": "cea-timezone",
+                "eventId": "202601010000.0001",
+                "shockTime": "2026-01-01 00:00:00",
+                "longitude": 101.09,
+                "latitude": 29.43,
+                "placeName": "四川甘孜州雅江县",
+                "magnitude": 4.0
+            }
+        }"""
+        val result = FanCeaParser().parse(payload, "FAN-CEA")
+        assertTrue(result is ParseResult.Success)
+
+        val expected = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.parse("2026-01-01 00:00:00")!!.time
+        assertEquals(expected, (result as ParseResult.Success).event.occurredAtMillis)
+    }
+
+    @Test
+    fun fanRegionalParseUsesChinaStandardTime() {
+        val payload = """{
+            "Data": {
+                "shockTime": "2026-05-20 16:23:38",
+                "longitude": 109.28,
+                "latitude": 24.42,
+                "placeName": "广西柳州市柳南区",
+                "magnitude": 3.7,
+                "depth": 5
+            }
+        }"""
+        val result = FanRegionalParser().parse(payload, "FAN-Guangxi")
+        assertTrue(result is ParseResult.Success)
+
+        val expected = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.parse("2026-05-20 16:23:38")!!.time
+        assertEquals(expected, (result as ParseResult.Success).event.occurredAtMillis)
+    }
+
+    @Test
+    fun wolfxParseUsesChinaStandardTime() {
+        val payload = """{
+            "type": "cenc_eew",
+            "EventID": "202605202025.0001",
+            "OriginTime": "2026-05-20 20:25:34",
+            "HypoCenter": "台湾台东县海域",
+            "Latitude": 23.23,
+            "Longitude": 121.569,
+            "Magnitude": 4.1,
+            "Depth": 22
+        }"""
+        val result = WolfxEewParser().parse(payload, "Wolfx-CENC")
+        assertTrue(result is ParseResult.Success)
+
+        val expected = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai")
+        }.parse("2026-05-20 20:25:34")!!.time
+        assertEquals(expected, (result as ParseResult.Success).event.occurredAtMillis)
+    }
+
+    @Test
+    fun guangxiLogSampleIsExpiredNotFutureAfterChinaStandardParsing() {
+        val payload = """{
+            "Data": {
+                "shockTime": "2026-05-20 16:23:38",
+                "longitude": 109.28,
+                "latitude": 24.42,
+                "placeName": "广西柳州市柳南区",
+                "magnitude": 3.7,
+                "depth": 5
+            }
+        }"""
+        val result = FanRegionalParser().parse(payload, "FAN-Guangxi")
+        assertTrue(result is ParseResult.Success)
+        val event = (result as ParseResult.Success).event
+        val nowMillis = QuakeTimeParser.parseChinaStandardTimeToEpochMillis("2026-05-20 22:31:11")!!
+
+        val decision = WarningDecisionEngine().evaluate(event, nowMillis)
+
+        assertFalse(decision.shouldNotify)
+        assertTrue(decision.reason.contains("超过实时告警窗口"))
+        assertFalse(decision.reason.contains("晚于当前时间"))
     }
 }

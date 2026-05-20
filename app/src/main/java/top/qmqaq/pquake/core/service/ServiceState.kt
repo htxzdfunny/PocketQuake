@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import top.qmqaq.pquake.data.model.QuakeEvent
 import top.qmqaq.pquake.data.source.SourceStatus
+import top.qmqaq.pquake.core.time.NtpTimeStatus
 
 object ServiceState {
     private val _isRunning = MutableStateFlow(false)
@@ -18,6 +19,9 @@ object ServiceState {
 
     private val _latestEvent = MutableStateFlow<QuakeEvent?>(null)
     val latestEvent: StateFlow<QuakeEvent?> = _latestEvent.asStateFlow()
+
+    private val _ntpTimeStatus = MutableStateFlow(NtpTimeStatus())
+    val ntpTimeStatus: StateFlow<NtpTimeStatus> = _ntpTimeStatus.asStateFlow()
 
     fun updateRunning(running: Boolean) {
         _isRunning.value = running
@@ -47,10 +51,15 @@ object ServiceState {
         }
     }
 
+    fun updateNtpTimeStatus(status: NtpTimeStatus) {
+        _ntpTimeStatus.value = status
+    }
+
     fun reset() {
         _isRunning.value = false
         _sourceStatus.value = null
         _sourceStates.value = emptyMap()
         _latestEvent.value = null
+        _ntpTimeStatus.value = NtpTimeStatus()
     }
 }

@@ -4,6 +4,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,7 @@ data class SourceConfig(
 class MultiSourceManager(
     private val sources: List<EarthquakeSource>,
     private val merger: EarthquakeEventMerger = EarthquakeEventMerger(),
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val tag = "MultiSrc"
 
@@ -61,7 +63,8 @@ class MultiSourceManager(
                         onStatus(message.status)
                     }
                     is SourceMessage.Event -> {
-                        when (val decision = merger.process(message.event)) {
+                        val event = message.event.copy(receivedAtMillis = nowMillis())
+                        when (val decision = merger.process(event)) {
                             is MergeDecision.New -> {
                                 AppLog.i(tag, "新事件 ${decision.event.canonicalId} M=${decision.event.magnitude.label} ${decision.event.epicenter.placeName}")
                                 onEvent(decision.event)
@@ -87,6 +90,7 @@ class MultiSourceManager(
     fun close() {
         AppLog.i(tag, "关闭所有 ${sources.size} 个数据源")
         sources.forEach { it.close() }
+        scope.cancel()
     }
 
     companion object {
@@ -121,11 +125,16 @@ class MultiSourceManager(
 
             return configs.map { config ->
                 AppLog.d("MultiSrc", "  ${config.name} -> ${config.url}")
-                WebSocketEarthquakeSource(
+                RetryingEarthquakeSource(
                     name = config.name,
-                    url = config.url,
-                    client = client,
-                    parser = config.parser,
+                    sourceFactory = {
+                        WebSocketEarthquakeSource(
+                            name = config.name,
+                            url = config.url,
+                            client = client,
+                            parser = config.parser,
+                        )
+                    },
                 )
             }
         }

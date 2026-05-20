@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import top.qmqaq.pquake.core.time.NtpTimeStatus
 import top.qmqaq.pquake.ui.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,6 +41,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settingsState.collectAsState()
+    val ntpTimeStatus by viewModel.ntpTimeStatus.collectAsState()
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text("设置") })
@@ -86,6 +88,67 @@ fun SettingsScreen(
                         checked = settings.debugMode,
                         onCheckedChange = { viewModel.updateDebugMode(it) },
                     )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "时间同步",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "用于判断事件是否仍处于实时告警窗口。NTP 同步失败时会回退系统时间。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "启用 NTP",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = formatNtpStatus(ntpTimeStatus),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = settings.ntpEnabled,
+                            onCheckedChange = { viewModel.updateNtpEnabled(it) },
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    var ntpServerInput by remember(settings.ntpServer) {
+                        mutableStateOf(settings.ntpServer)
+                    }
+                    OutlinedTextField(
+                        value = ntpServerInput,
+                        onValueChange = { ntpServerInput = it },
+                        label = { Text("NTP 服务器") },
+                        placeholder = { Text("ntp.aliyun.com") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { viewModel.updateNtpServer(ntpServerInput) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("保存 NTP 服务器")
+                    }
                 }
             }
 
@@ -179,6 +242,17 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+private fun formatNtpStatus(status: NtpTimeStatus): String = when {
+    !status.enabled -> "已关闭，使用系统时间"
+    status.syncing -> "正在同步：${status.server}"
+    status.synchronized -> {
+        val offset = if (status.offsetMillis >= 0) "+${status.offsetMillis}" else "${status.offsetMillis}"
+        "已同步：${status.server}，偏移 ${offset} ms"
+    }
+    status.errorMessage != null -> "未同步：${status.errorMessage}，回退系统时间"
+    else -> "未同步，等待服务启动"
 }
 
 @Composable
