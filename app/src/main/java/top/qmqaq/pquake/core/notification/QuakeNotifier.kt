@@ -34,7 +34,13 @@ class QuakeNotifier(
             .build()
     }
 
-    fun notifyAlert(event: QuakeEvent) {
+    fun notifyAlert(
+        event: QuakeEvent,
+        settings: AlertNotificationSettings = AlertNotificationSettings(),
+    ) {
+        val profile = AlertNotificationPolicy.from(event, settings)
+        if (!profile.shouldNotify) return
+
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -63,7 +69,7 @@ class QuakeNotifier(
 
         NotificationChannels.ensureCreated(context)
         val content = QuakeNotificationContent.from(event)
-        val notification = NotificationCompat.Builder(context, NotificationChannels.ALERT_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, profile.channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(content.title)
             .setContentText(content.text)
@@ -71,8 +77,29 @@ class QuakeNotifier(
             .setContentIntent(mainActivityIntent())
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVibrate(longArrayOf(0L, 300L, 150L, 300L))
-            .build()
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(false)
+
+        if (profile.useVibration) {
+            builder.setVibrate(longArrayOf(0L, 500L, 120L, 500L, 120L, 700L))
+        } else {
+            builder.setVibrate(longArrayOf(0L))
+        }
+
+        if (profile.useSound) {
+            builder.setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_LIGHTS)
+        } else {
+            builder.setSilent(true)
+        }
+
+        if (profile.useFullScreenIntent) {
+            builder
+                .setFullScreenIntent(alertActivityIntent(event), true)
+                .setOngoing(true)
+        }
+
+        val notification = builder.build()
 
         try {
             NotificationManagerCompat.from(context).notify(notifyId, notification)
@@ -86,6 +113,21 @@ class QuakeNotifier(
         return PendingIntent.getActivity(
             context,
             0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun alertActivityIntent(event: QuakeEvent): PendingIntent {
+        val intent = Intent(context, AlertActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(AlertActivity.EXTRA_TITLE, QuakeNotificationContent.from(event).title)
+            putExtra(AlertActivity.EXTRA_TEXT, QuakeNotificationContent.from(event).text)
+            putExtra(AlertActivity.EXTRA_CANONICAL_ID, event.canonicalId)
+        }
+        return PendingIntent.getActivity(
+            context,
+            event.canonicalId.hashCode(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

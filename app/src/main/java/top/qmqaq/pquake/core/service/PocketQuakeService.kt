@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.qmqaq.pquake.core.AppLog
+import top.qmqaq.pquake.core.notification.AlertNotificationSettings
 import top.qmqaq.pquake.core.notification.QuakeNotifier
 import top.qmqaq.pquake.core.time.NtpTimeSource
 import top.qmqaq.pquake.core.time.SntpClient
@@ -205,7 +206,14 @@ class PocketQuakeService : Service() {
     private fun notifyAlertIfFresh(event: QuakeEvent) {
         val decision = warningDecisionEngine.evaluate(event, ntpTimeSource.nowMillis())
         if (decision.shouldNotify) {
-            notifier.notifyAlert(event)
+            scope.launch {
+                val alertSettings = AlertNotificationSettings(
+                    notificationsEnabled = settingsStore.notificationsEnabled.first(),
+                    vibrationEnabled = settingsStore.vibrationEnabled.first(),
+                    soundEnabled = settingsStore.soundEnabled.first(),
+                )
+                notifier.notifyAlert(event, alertSettings)
+            }
         } else {
             AppLog.i(tag, "事件仅展示不通知: ${event.canonicalId} ${decision.reason}")
         }
