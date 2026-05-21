@@ -1,5 +1,6 @@
 package top.qmqaq.pquake.ui.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,8 @@ import top.qmqaq.pquake.ui.MainViewModel
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
+    canUseFullScreenIntent: () -> Boolean,
+    onOpenFullScreenIntentSettings: () -> Unit,
     onAutoLocate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -82,6 +85,11 @@ fun SettingsScreen(
                         subtitle = "收到预警时播放提示音",
                         checked = settings.soundEnabled,
                         onCheckedChange = { viewModel.updateSound(it) },
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    FullScreenIntentPermissionRow(
+                        canUseFullScreenIntent = canUseFullScreenIntent,
+                        onOpenSettings = onOpenFullScreenIntentSettings,
                     )
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     SettingsSwitch(
@@ -275,6 +283,42 @@ private fun formatNtpStatus(status: NtpTimeStatus): String = when {
     }
     status.errorMessage != null -> "未同步：${status.errorMessage}，回退系统时间"
     else -> "未同步，等待服务启动"
+}
+
+@Composable
+private fun FullScreenIntentPermissionRow(
+    canUseFullScreenIntent: () -> Boolean,
+    onOpenSettings: () -> Unit,
+) {
+    val required = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    val granted = canUseFullScreenIntent()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "强预警弹出权限",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = when {
+                    !required -> "当前 Android 版本不需要额外授权"
+                    granted -> "已允许强预警全屏弹出"
+                    else -> "未开启时，强预警会降级为高优先级通知"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (required && !granted) {
+            Button(onClick = onOpenSettings) {
+                Text("去授权")
+            }
+        }
+    }
 }
 
 @Composable

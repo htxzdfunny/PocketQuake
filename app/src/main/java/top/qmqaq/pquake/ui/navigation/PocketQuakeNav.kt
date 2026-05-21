@@ -39,6 +39,8 @@ data class NavItem(
 fun PocketQuakeNav(
     onStartService: () -> Unit,
     onStopService: () -> Unit,
+    canUseFullScreenIntent: () -> Boolean,
+    onOpenFullScreenIntentSettings: () -> Unit,
     onViewModelReady: (MainViewModel) -> Unit,
     onAutoLocate: () -> Unit,
     viewModel: MainViewModel = viewModel(),
@@ -116,6 +118,8 @@ fun PocketQuakeNav(
             composable("settings") {
                 SettingsScreen(
                     viewModel = viewModel,
+                    canUseFullScreenIntent = canUseFullScreenIntent,
+                    onOpenFullScreenIntentSettings = onOpenFullScreenIntentSettings,
                     onAutoLocate = onAutoLocate,
                 )
             }

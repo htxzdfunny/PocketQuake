@@ -93,7 +93,7 @@ class QuakeNotifier(
             builder.setSilent(true)
         }
 
-        if (profile.useFullScreenIntent) {
+        if (profile.useFullScreenIntent && FullScreenIntentPermission.canUse(context)) {
             builder
                 .setFullScreenIntent(alertActivityIntent(event), true)
                 .setOngoing(true)
