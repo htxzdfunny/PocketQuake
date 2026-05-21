@@ -106,7 +106,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "本项目代码开源。具体许可证信息请参见项目仓库中的 LICENSE 文件。",
+                        text = "本项目代码采用 Apache License 2.0 开源。第三方依赖、SDK 和数据源的许可与服务条款请参见项目仓库中的 LICENSE 与 THIRD_PARTY_NOTICES.md 文件。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
