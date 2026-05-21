@@ -21,7 +21,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertTrue(profile.shouldNotify)
-        assertEquals(NotificationChannels.URGENT_ALERT_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertTrue(profile.useFullScreenIntent)
         assertTrue(profile.useVibration)
         assertTrue(profile.useSound)
@@ -35,7 +35,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertTrue(profile.shouldNotify)
-        assertEquals(NotificationChannels.URGENT_ALERT_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertFalse(profile.useFullScreenIntent)
     }
 
@@ -59,7 +59,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertFalse(profile.shouldNotify)
-        assertEquals(NotificationChannels.SILENT_ALERT_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertFalse(profile.useFullScreenIntent)
         assertFalse(profile.useVibration)
         assertFalse(profile.useSound)
@@ -76,7 +76,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertTrue(profile.shouldNotify)
-        assertEquals(NotificationChannels.URGENT_ALERT_SILENT_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertTrue(profile.useFullScreenIntent)
         assertFalse(profile.useVibration)
         assertFalse(profile.useSound)
@@ -93,7 +93,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertTrue(profile.shouldNotify)
-        assertEquals(NotificationChannels.URGENT_ALERT_VIBRATE_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertTrue(profile.useVibration)
         assertFalse(profile.useSound)
     }
@@ -109,7 +109,7 @@ class AlertNotificationPolicyTest {
         )
 
         assertTrue(profile.shouldNotify)
-        assertEquals(NotificationChannels.URGENT_ALERT_SOUND_CHANNEL_ID, profile.channelId)
+        assertEquals(NotificationChannels.ALERT_CHANNEL_ID, profile.channelId)
         assertFalse(profile.useVibration)
         assertTrue(profile.useSound)
     }
