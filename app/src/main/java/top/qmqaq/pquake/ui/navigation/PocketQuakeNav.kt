@@ -11,6 +11,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -38,8 +39,13 @@ data class NavItem(
 fun PocketQuakeNav(
     onStartService: () -> Unit,
     onStopService: () -> Unit,
+    onViewModelReady: (MainViewModel) -> Unit,
+    onAutoLocate: () -> Unit,
     viewModel: MainViewModel = viewModel(),
 ) {
+    LaunchedEffect(viewModel) {
+        onViewModelReady(viewModel)
+    }
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -108,7 +114,10 @@ fun PocketQuakeNav(
                 }
             }
             composable("settings") {
-                SettingsScreen(viewModel = viewModel)
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onAutoLocate = onAutoLocate,
+                )
             }
             composable("about") {
                 AboutScreen()

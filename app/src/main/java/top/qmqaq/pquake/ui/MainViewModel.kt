@@ -26,6 +26,12 @@ data class SettingsUiState(
     val ntpServer: String = NtpDefaults.DEFAULT_SERVER,
 )
 
+data class AutoLocationUiState(
+    val locating: Boolean = false,
+    val message: String? = null,
+    val error: String? = null,
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
 
@@ -43,6 +49,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _settingsState = MutableStateFlow(SettingsUiState())
     val settingsState: StateFlow<SettingsUiState> = _settingsState.asStateFlow()
+
+    private val _autoLocationState = MutableStateFlow(AutoLocationUiState())
+    val autoLocationState: StateFlow<AutoLocationUiState> = _autoLocationState.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -135,6 +144,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateUserLocation(latitude: Double, longitude: Double) {
         viewModelScope.launch { settingsStore.setUserLocation(latitude, longitude) }
+    }
+
+    fun markAutoLocationStarted() {
+        _autoLocationState.value = AutoLocationUiState(
+            locating = true,
+            message = "正在获取当前位置",
+            error = null,
+        )
+    }
+
+    fun markAutoLocationSuccess(latitude: Double, longitude: Double, accuracyMeters: Float, address: String?) {
+        _autoLocationState.value = AutoLocationUiState(
+            locating = false,
+            message = buildString {
+                append("定位成功")
+                if (accuracyMeters > 0f) append("，精度约 ${accuracyMeters.toInt()} 米")
+                if (!address.isNullOrBlank()) append("，$address")
+            },
+            error = null,
+        )
+        updateUserLocation(latitude, longitude)
+    }
+
+    fun markAutoLocationFailure(message: String) {
+        _autoLocationState.value = AutoLocationUiState(
+            locating = false,
+            message = null,
+            error = message,
+        )
     }
 
     fun updateDebugMode(enabled: Boolean) {

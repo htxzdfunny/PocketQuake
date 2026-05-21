@@ -28,6 +28,10 @@ local.properties
 *.keystore
 keystore.properties
 signing.properties
+.env
+.env.*
+!.env.example
+!.env.*.example
 
 # Kotlin / Java tool caches
 .kotlin/

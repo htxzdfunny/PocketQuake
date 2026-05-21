@@ -1,8 +1,34 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+fun loadLocalValue(key: String): String {
+    val localProperties = rootProject.file("local.properties")
+        .takeIf { it.exists() }
+        ?.inputStream()
+        ?.use { stream ->
+            Properties().apply { load(stream) }.getProperty(key)
+        }
+        ?.takeIf { it.isNotBlank() }
+    if (localProperties != null) return localProperties
+
+    val envFileValue = rootProject.file(".env")
+        .takeIf { it.exists() }
+        ?.readLines()
+        ?.firstOrNull { line -> line.trim().startsWith("$key=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.trim('"')
+        ?.trim('\'')
+        ?.takeIf { it.isNotBlank() }
+    if (envFileValue != null) return envFileValue
+
+    return System.getenv(key).orEmpty()
 }
 
 android {
@@ -17,6 +43,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        manifestPlaceholders["AMAP_API_KEY"] = loadLocalValue("AMAP_API_KEY")
     }
 
     buildTypes {
@@ -57,6 +84,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.amap.location)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

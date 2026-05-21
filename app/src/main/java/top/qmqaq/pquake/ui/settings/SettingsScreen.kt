@@ -38,10 +38,12 @@ import top.qmqaq.pquake.ui.MainViewModel
 @Composable
 fun SettingsScreen(
     viewModel: MainViewModel,
+    onAutoLocate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settingsState.collectAsState()
     val ntpTimeStatus by viewModel.ntpTimeStatus.collectAsState()
+    val autoLocationState by viewModel.autoLocationState.collectAsState()
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text("设置") })
@@ -167,6 +169,26 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = onAutoLocate,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !autoLocationState.locating,
+                    ) {
+                        Text(if (autoLocationState.locating) "正在定位..." else "自动定位当前位置")
+                    }
+                    val autoLocationMessage = autoLocationState.message ?: autoLocationState.error
+                    if (autoLocationMessage != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = autoLocationMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (autoLocationState.error != null)
+                                MaterialTheme.colorScheme.error
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
 
                     val latStr = if (settings.userLatitude.isNaN()) "" else settings.userLatitude.toString()
