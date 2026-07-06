@@ -7,6 +7,8 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import top.qmqaq.pquake.data.history.parser.FanHistoryEndpoint
+import top.qmqaq.pquake.data.history.parser.FanHistoryParser
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume

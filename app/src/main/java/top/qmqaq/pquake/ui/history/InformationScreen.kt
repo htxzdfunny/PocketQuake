@@ -3,6 +3,8 @@ package top.qmqaq.pquake.ui.history
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,20 +18,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import top.qmqaq.pquake.core.time.DeviceTimeFormatter
+import top.qmqaq.pquake.data.history.FssnReceiveType
 import top.qmqaq.pquake.data.history.HistoricalQuakeEvent
 import top.qmqaq.pquake.data.history.HistorySourceStatus
-import top.qmqaq.pquake.data.station.StationFrame
-import top.qmqaq.pquake.data.station.StationSourceStatus
 import top.qmqaq.pquake.ui.MainViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,7 +46,6 @@ fun InformationScreen(
     modifier: Modifier = Modifier,
 ) {
     val history by viewModel.historyState.collectAsState()
-    val station by viewModel.stationState.collectAsState()
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text("信息平台") })
@@ -52,22 +57,17 @@ fun InformationScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                StationSummaryCard(
-                    frame = station.frame,
-                    statuses = station.statuses,
-                    refreshing = station.refreshing,
-                    onRefresh = viewModel::refreshStations,
-                )
-            }
-
-            item {
                 HistoryControlCard(
                     minMagnitude = history.minMagnitude,
                     sourceOptions = history.sourceOptions,
                     enabledSources = history.enabledSources,
+                    fssnReceiveType = history.fssnReceiveType,
+                    placeWhitelist = history.placeWhitelist,
                     refreshing = history.refreshing,
                     onToggleSource = viewModel::toggleHistorySource,
                     onMinMagnitude = viewModel::updateHistoryMinMagnitude,
+                    onFssnReceiveType = viewModel::updateHistoryFssnReceiveType,
+                    onPlaceWhitelist = viewModel::updateHistoryPlaceWhitelist,
                     onRefresh = viewModel::refreshHistory,
                 )
             }
@@ -96,66 +96,28 @@ fun InformationScreen(
     }
 }
 
-@Composable
-private fun StationSummaryCard(
-    frame: StationFrame?,
-    statuses: List<StationSourceStatus>,
-    refreshing: Boolean,
-    onRefresh: () -> Unit,
-) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = "实时测站网",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                OutlinedButton(onClick = onRefresh, enabled = !refreshing) {
-                    Text(if (refreshing) "刷新中" else "刷新")
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            if (frame == null) {
-                Text("暂无测站数据", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text("${frame.source} · ${frame.observations.size} 个测站 · 活动 ${frame.activeCount} 个")
-                Text(
-                    text = "最大实时强度 %.1f · %s".format(
-                        frame.maxIntensity,
-                        DeviceTimeFormatter.formatHomeTimestamp(frame.observedAtMillis),
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            statuses.forEach { status ->
-                Text(
-                    text = when (status) {
-                        is StationSourceStatus.Updated -> "${status.sourceName} 已更新 ${status.observationCount} 个测站"
-                        is StationSourceStatus.Error -> "${status.sourceName} 失败：${status.message}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryControlCard(
     minMagnitude: Double,
     sourceOptions: Set<String>,
     enabledSources: Set<String>,
+    fssnReceiveType: FssnReceiveType,
+    placeWhitelist: String,
     refreshing: Boolean,
     onToggleSource: (String, Boolean) -> Unit,
     onMinMagnitude: (Double) -> Unit,
+    onFssnReceiveType: (FssnReceiveType) -> Unit,
+    onPlaceWhitelist: (String) -> Unit,
     onRefresh: () -> Unit,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = "历史地震",
                     style = MaterialTheme.typography.titleSmall,
@@ -167,33 +129,87 @@ private fun HistoryControlCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "历史信息仅用于查询和辅助参考，不触发实时预警通知。",
+                text = "震级阈值",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0.0, 3.0, 5.0).forEach { value ->
                     FilterChip(
                         selected = minMagnitude == value,
                         onClick = { onMinMagnitude(value) },
-                        label = { Text(if (value == 0.0) "全部" else "M$value+") },
+                        label = { ChipLabel(if (value == 0.0) "全部" else "M$value+") },
                     )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "数据来源",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 sourceOptions.forEach { source ->
                     val enabled = source in enabledSources
                     FilterChip(
                         selected = enabled,
                         onClick = { onToggleSource(source, !enabled) },
-                        label = { Text(source) },
+                        label = { ChipLabel(source) },
                     )
                 }
             }
+
+            if ("FAN-FSSN" in enabledSources) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "FSSN 接收类型",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = fssnReceiveType == FssnReceiveType.AUTOMATIC_AND_OFFICIAL,
+                        onClick = { onFssnReceiveType(FssnReceiveType.AUTOMATIC_AND_OFFICIAL) },
+                        label = { ChipLabel("自动和正式测定") },
+                    )
+                    FilterChip(
+                        selected = fssnReceiveType == FssnReceiveType.OFFICIAL_ONLY,
+                        onClick = { onFssnReceiveType(FssnReceiveType.OFFICIAL_ONLY) },
+                        label = { ChipLabel("仅正式测定") },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            var whitelistInput by remember(placeWhitelist) { mutableStateOf(placeWhitelist) }
+            OutlinedTextField(
+                value = whitelistInput,
+                onValueChange = { whitelistInput = it },
+                label = { Text("地名白名单") },
+                placeholder = { Text("如 成都|花莲，多个关键词用 | 分隔") },
+                supportingText = { Text("震中地名包含关键词时始终显示，不受震级阈值限制") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Button(
+                onClick = { onPlaceWhitelist(whitelistInput) },
+                enabled = whitelistInput != placeWhitelist,
+            ) {
+                Text("应用白名单")
+            }
         }
     }
+}
+
+/** 筛选 chip 标签：强制单行，避免长来源名换行导致 chip 高度不一致。 */
+@Composable
+private fun ChipLabel(text: String) {
+    Text(
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

@@ -11,16 +11,18 @@ import top.qmqaq.pquake.core.service.ServiceState
 import top.qmqaq.pquake.core.time.NtpDefaults
 import top.qmqaq.pquake.core.time.NtpTimeStatus
 import top.qmqaq.pquake.data.SettingsStore
-import top.qmqaq.pquake.data.history.HistoricalQuakeEvent
-import top.qmqaq.pquake.data.history.FanHistoryEndpoint
 import top.qmqaq.pquake.data.history.FanWebSocketHistorySource
+import top.qmqaq.pquake.data.history.FssnReceiveType
+import top.qmqaq.pquake.data.history.HistoricalQuakeEvent
 import top.qmqaq.pquake.data.history.HistoryRepository
+import top.qmqaq.pquake.data.history.HistorySources
 import top.qmqaq.pquake.data.history.HistorySourceStatus
+import top.qmqaq.pquake.data.history.WolfxHttpHistorySource
 import top.qmqaq.pquake.data.model.QuakeEvent
 import top.qmqaq.pquake.data.station.FanCencIntensityStationSource
 import top.qmqaq.pquake.data.station.StationFrame
+import top.qmqaq.pquake.data.station.StationReplayQuery
 import top.qmqaq.pquake.data.station.StationRepository
-import top.qmqaq.pquake.data.station.StationSourceStatus
 import top.qmqaq.pquake.data.source.SourceStatus
 
 data class SettingsUiState(
@@ -46,14 +48,10 @@ data class HistoryUiState(
     val statuses: List<HistorySourceStatus> = emptyList(),
     val refreshing: Boolean = false,
     val minMagnitude: Double = 3.0,
-    val sourceOptions: Set<String> = FanHistoryEndpoint.defaultEnabled,
-    val enabledSources: Set<String> = FanHistoryEndpoint.defaultEnabled,
-)
-
-data class StationUiState(
-    val frame: StationFrame? = null,
-    val statuses: List<StationSourceStatus> = emptyList(),
-    val refreshing: Boolean = false,
+    val sourceOptions: Set<String> = HistorySources.defaultEnabled,
+    val enabledSources: Set<String> = HistorySources.defaultEnabled,
+    val fssnReceiveType: FssnReceiveType = FssnReceiveType.AUTOMATIC_AND_OFFICIAL,
+    val placeWhitelist: String = "",
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -63,10 +61,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             FanWebSocketHistorySource.cenc(),
             FanWebSocketHistorySource.fssn(),
             FanWebSocketHistorySource.cwa(),
+            WolfxHttpHistorySource(),
         ),
     )
+    /** 事件观测点数据入口：目前仅 CENC 烈度速报（震后事件详情观测点）。 */
     private val stationRepository = StationRepository(
-        primarySources = listOf(FanCencIntensityStationSource()),
+        sources = listOf(FanCencIntensityStationSource()),
     )
 
     val isServiceRunning: StateFlow<Boolean> = ServiceState.isRunning
@@ -90,8 +90,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _historyState = MutableStateFlow(HistoryUiState())
     val historyState: StateFlow<HistoryUiState> = _historyState.asStateFlow()
 
-    private val _stationState = MutableStateFlow(StationUiState())
-    val stationState: StateFlow<StationUiState> = _stationState.asStateFlow()
+    /** 当前选中事件的烈度速报测站观测点（事件详情观测点）。 */
+    private val _selectedEventStations = MutableStateFlow<StationFrame?>(null)
+    val selectedEventStations: StateFlow<StationFrame?> = _selectedEventStations.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -157,15 +158,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         refreshHistory()
-        refreshStations()
     }
 
     fun selectEvent(event: QuakeEvent) {
         _selectedEvent.value = event
+        loadEventStationObservations(event)
     }
 
     fun clearSelectedEvent() {
         _selectedEvent.value = null
+        _selectedEventStations.value = null
+    }
+
+    private fun loadEventStationObservations(event: QuakeEvent) {
+        _selectedEventStations.value = null
+        viewModelScope.launch {
+            val frame = stationRepository.fetchEventObservations(
+                StationReplayQuery(
+                    targetTimeMillis = event.occurredAtMillis,
+                    nearLatitude = event.epicenter.latitude,
+                    nearLongitude = event.epicenter.longitude,
+                ),
+            )
+            // 仅当详情页仍显示同一事件时更新
+            if (_selectedEvent.value?.id == event.id) {
+                _selectedEventStations.value = frame
+            }
+        }
     }
 
     fun updateMockMode(enabled: Boolean) {
@@ -241,6 +260,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshHistory()
     }
 
+    fun updateHistoryFssnReceiveType(type: FssnReceiveType) {
+        _historyState.value = _historyState.value.copy(fssnReceiveType = type)
+        refreshHistory()
+    }
+
+    fun updateHistoryPlaceWhitelist(whitelist: String) {
+        _historyState.value = _historyState.value.copy(placeWhitelist = whitelist)
+        refreshHistory()
+    }
+
     fun refreshHistory() {
         viewModelScope.launch {
             val state = _historyState.value
@@ -248,21 +277,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = historyRepository.refresh(
                 minMagnitude = state.minMagnitude,
                 enabledSources = state.enabledSources,
+                fssnReceiveType = state.fssnReceiveType,
+                placeWhitelist = state.placeWhitelist,
             )
             _historyState.value = _historyState.value.copy(
                 events = result.events,
-                statuses = result.statuses,
-                refreshing = false,
-            )
-        }
-    }
-
-    fun refreshStations() {
-        viewModelScope.launch {
-            _stationState.value = _stationState.value.copy(refreshing = true)
-            val result = stationRepository.refreshOnce()
-            _stationState.value = StationUiState(
-                frame = result.frame,
                 statuses = result.statuses,
                 refreshing = false,
             )

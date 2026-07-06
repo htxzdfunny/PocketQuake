@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.qmqaq.pquake.data.station.parser.CencIntensityStationParser
 
 class StationRepositoryTest {
 
@@ -33,24 +34,87 @@ class StationRepositoryTest {
     }
 
     @Test
-    fun stationRepositoryFallsBackWhenPrimarySourceFails() = runBlocking {
+    fun cencIntensityReportListParsesSummariesForReplayMatching() {
+        val listResponse = """{
+            "type": "cencirlist_response",
+            "Data": [
+                {"id": "20260521123456", "oriTime": "2026-05-21 12:34:56", "epiLat": 30.6, "epiLon": 104.1},
+                {"id": "20260520090000", "oriTime": "2026-05-20 09:00:00", "epiLat": 25.9, "epiLon": 100.5}
+            ]
+        }"""
+
+        val reports = CencIntensityStationParser().parseReportList(listResponse)
+
+        assertEquals(2, reports.size)
+        assertEquals("20260521123456", reports[0].id)
+        assertEquals(30.6, reports[0].latitude!!, 0.0)
+        assertTrue(reports[0].occurredAtMillis != null)
+        assertEquals("20260521123456", CencIntensityStationParser().parseLatestReportId(listResponse))
+    }
+
+    @Test
+    fun fetchEventObservationsReturnsMatchingReplayFrameOrNull() = runBlocking {
+        val eventTime = 1_779_350_000_000L
         val repository = StationRepository(
-            primarySources = listOf(FailingStationSource("FAN-CENC-IR")),
-            fallbackSource = MockStationSource(name = "China-Station-Mock", nowMillis = { 1_779_350_000_000L }),
+            sources = listOf(ReplayStationSource("FAN-CENC-IR", eventTime, frameWithOneStation(eventTime))),
         )
 
-        val result = repository.refreshOnce()
+        val hit = repository.fetchEventObservations(
+            StationReplayQuery(targetTimeMillis = eventTime, nearLatitude = 30.6, nearLongitude = 104.0),
+        )
+        val miss = repository.fetchEventObservations(
+            StationReplayQuery(targetTimeMillis = eventTime + 3 * 60 * 60_000L),
+        )
 
-        assertEquals("China-Station-Mock", result.frame.source)
-        assertTrue(result.statuses.any { it is StationSourceStatus.Error && it.sourceName == "FAN-CENC-IR" })
-        assertTrue(result.statuses.any { it is StationSourceStatus.Updated && it.sourceName == "China-Station-Mock" })
+        assertEquals("FAN-CENC-IR", hit?.source)
+        assertEquals(1, hit?.observations?.size)
+        assertEquals(null, miss)
     }
+
+    @Test
+    fun fetchEventObservationsIsolatesFailingSource() = runBlocking {
+        val eventTime = 1_779_350_000_000L
+        val repository = StationRepository(
+            sources = listOf(
+                FailingStationSource("FAN-CENC-IR"),
+                ReplayStationSource("Backup-IR", eventTime, frameWithOneStation(eventTime)),
+            ),
+        )
+
+        val hit = repository.fetchEventObservations(StationReplayQuery(targetTimeMillis = eventTime))
+
+        assertEquals("FAN-CENC-IR", hit?.source)
+        assertEquals(1, hit?.observations?.size)
+    }
+
+    private fun frameWithOneStation(observedAtMillis: Long) = StationFrame(
+        source = "FAN-CENC-IR",
+        observedAtMillis = observedAtMillis,
+        observations = listOf(
+            StationObservation(
+                station = SeismicStation("51010001", "FAN-CENC-IR", 30.67, 104.06),
+                observedAtMillis = observedAtMillis,
+                rawValue = "4.2",
+                intensity = 4.2,
+                isActive = true,
+            ),
+        ),
+    )
 }
 
 private class FailingStationSource(
     override val name: String,
 ) : SeismicStationSource {
-    override suspend fun fetchFrame(): StationFrame {
+    override suspend fun fetchReplayFrame(query: StationReplayQuery): StationFrame? {
         throw IllegalStateException("network unavailable")
     }
+}
+
+private class ReplayStationSource(
+    override val name: String,
+    private val reportTimeMillis: Long,
+    private val frame: StationFrame,
+) : SeismicStationSource {
+    override suspend fun fetchReplayFrame(query: StationReplayQuery): StationFrame? =
+        if (kotlin.math.abs(reportTimeMillis - query.targetTimeMillis) <= query.toleranceMillis) frame else null
 }

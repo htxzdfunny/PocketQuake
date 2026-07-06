@@ -1,4 +1,4 @@
-package top.qmqaq.pquake.data.station
+package top.qmqaq.pquake.data.station.parser
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -9,22 +9,46 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import top.qmqaq.pquake.data.source.QuakeTimeParser
+import top.qmqaq.pquake.data.station.SeismicStation
+import top.qmqaq.pquake.data.station.StationFrame
+import top.qmqaq.pquake.data.station.StationObservation
+
+/** CENC 烈度速报列表条目摘要，用于回放/详情匹配。 */
+data class CencIntensityReportSummary(
+    val id: String,
+    val occurredAtMillis: Long?,
+    val latitude: Double?,
+    val longitude: Double?,
+)
 
 class CencIntensityStationParser(
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-    fun parseLatestReportId(rawMessage: String): String? {
+    fun parseReportList(rawMessage: String): List<CencIntensityReportSummary> {
         val root = json.decodeFromString(JsonObject.serializer(), rawMessage)
-        if (stringField(root, "type") != "cencirlist_response") return null
-        val data = root["Data"]?.jsonArray ?: return null
-        return data.firstOrNull()?.jsonObject?.let { stringField(it, "id") }
+        if (stringField(root, "type") != "cencirlist_response") return emptyList()
+        val data = root["Data"]?.jsonArray ?: return emptyList()
+        return data.mapNotNull { element ->
+            val item = runCatching { element.jsonObject }.getOrNull() ?: return@mapNotNull null
+            val id = stringField(item, "id") ?: return@mapNotNull null
+            CencIntensityReportSummary(
+                id = id,
+                occurredAtMillis = stringField(item, "oriTime", "eventTime", "shockTime")
+                    ?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) },
+                latitude = doubleField(item, "epiLat", "latitude", "stla"),
+                longitude = doubleField(item, "epiLon", "longitude", "stlo"),
+            )
+        }
     }
+
+    fun parseLatestReportId(rawMessage: String): String? =
+        parseReportList(rawMessage).firstOrNull()?.id
 
     fun parseDetail(rawMessage: String): StationFrame {
         val root = json.decodeFromString(JsonObject.serializer(), rawMessage)
         require(stringField(root, "type") == "cencirdetail_response") { "Not a CENC intensity detail response." }
         val data = root["Data"]?.jsonObject ?: error("Missing Data in CENC intensity detail.")
-        val observedAt = stringField(data, "eventTime", "shockTime", "reportTime")
+        val observedAt = stringField(data, "oriTime", "eventTime", "shockTime", "reportTime")
             ?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
             ?: System.currentTimeMillis()
         val stations = stationArray(data["instrument_intensity_json"])

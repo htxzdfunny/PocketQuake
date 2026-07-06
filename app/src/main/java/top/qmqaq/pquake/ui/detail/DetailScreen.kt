@@ -24,8 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.qmqaq.pquake.core.time.DeviceTimeFormatter
 import top.qmqaq.pquake.data.model.QuakeEvent
+import top.qmqaq.pquake.data.station.StationFrame
 import top.qmqaq.pquake.domain.SeismicWaveCalculator
 import top.qmqaq.pquake.domain.UserLocation
+import top.qmqaq.pquake.domain.station.StationIntensityDescriber
 import top.qmqaq.pquake.ui.home.warningLevelColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,6 +37,7 @@ fun DetailScreen(
     onBack: () -> Unit,
     userLatitude: Double = Double.NaN,
     userLongitude: Double = Double.NaN,
+    stationFrame: StationFrame? = null,
     modifier: Modifier = Modifier,
 ) {
     val warningColor = warningLevelColor(event.warningLevel)
@@ -146,6 +149,47 @@ fun DetailScreen(
                 }
             }
 
+            if (stationFrame != null && stationFrame.observations.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "烈度速报测站观测",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${stationFrame.source} · ${stationFrame.observations.size} 个测站 · " +
+                                    StationIntensityDescriber.scaleName(stationFrame.source),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        stationFrame.observations
+                            .sortedByDescending { it.intensity }
+                            .take(MAX_DETAIL_STATIONS)
+                            .forEach { observation ->
+                                DetailRow(
+                                    observation.station.name,
+                                    "%s (%.2f°, %.2f°)".format(
+                                        StationIntensityDescriber.describe(stationFrame.source, observation.intensity),
+                                        observation.station.latitude,
+                                        observation.station.longitude,
+                                    ),
+                                )
+                            }
+                        if (stationFrame.observations.size > MAX_DETAIL_STATIONS) {
+                            Text(
+                                text = "仅展示强度最高的 $MAX_DETAIL_STATIONS 个测站",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             Card(
@@ -192,3 +236,5 @@ private fun DetailRow(label: String, value: String) {
 private fun formatDetailTimestamp(epochMillis: Long): String {
     return DeviceTimeFormatter.formatDetailTimestamp(epochMillis)
 }
+
+private const val MAX_DETAIL_STATIONS = 10

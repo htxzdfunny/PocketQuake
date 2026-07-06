@@ -17,8 +17,8 @@ PocketQuake 是一个**公益、免费、开源**的 Android 地震预警与地�
 - **多源智能合并**：按时间、震中距、震级三维匹配跨源同一地震，去重并支持多来源交叉确认，避免重复刷屏通知。
 - **分级告警通知**：按预警等级（信息 / 注意 / 警告 / 强警告）选择通知行为，强警告支持全屏预警界面
 - **地震波到达预测**：根据用户位置计算震中距、P/S 波到达倒计时与预估本地烈度。
-- **历史地震信息平台**：独立于实时预警链路，支持按来源、震级阈值筛选并按发震时间倒序展示历史事件
-- **实时测站/烈度速报**：展示 CENC 烈度速报测站点等观测信息
+- **历史地震信息平台**：独立于实时预警链路，支持按来源、震级阈值、FSSN 接收类型与地名白名单筛选，按发震时间倒序展示历史事件
+- **烈度速报测站观测**：详情页展示地震事件对应的 CENC 烈度速报测站观测点（震后事件详情数据，非实时观测）
 
 
 ## 数据源
@@ -31,7 +31,9 @@ PocketQuake 是一个**公益、免费、开源**的 Android 地震预警与地�
 | `FAN-CENC` / `FAN-CEA` / `FAN-CEA-PR` | FAN Studio 中国地震台网 / 预警网 |
 | `FAN-Ningxia` / `FAN-Guangxi` / `FAN-Shanxi` / `FAN-Beijing` / `FAN-Yunnan` | FAN Studio 省级端点 |
 
-历史信息与测站数据经 FAN all WebSocket 的 `cenclist` / `fssnlist` / `cwalist`（FAN-CENC / FAN-FSSN / FAN-CWA）与 `cencirlist` / `cencirdetail`（CENC 烈度速报测站）获取。 
+历史信息经 FAN all WebSocket 的 `cenclist` / `fssnlist` / `cwalist`（FAN-CENC / FAN-FSSN / FAN-CWA）与 Wolfx HTTP `cenc_eqlist.json`（Wolfx-CENC）获取，支持来源开关、震级阈值、FSSN 接收类型与地名白名单过滤。
+
+测站观测数据来自 FAN `cencirlist` / `cencirdetail`（CENC 烈度速报）。经现网核实，该接口返回的是**震后生成的烈度速报快照**（事件触发、静态、震后约数分钟发布），不是持续实时测站流，因此仅用于详情页按事件时间/震中匹配的观测点回放，不作为实时测站网数据。
 
 数据源的可用性、频率限制、准确性与再分发权限均受各服务提供方条款约束，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
@@ -47,10 +49,11 @@ app/src/main/java/top/qmqaq/pquake/
 ├─ data/
 │  ├─ model/          # QuakeEvent / QuakeMagnitude / Epicenter / WarningLevel 等领域模型
 │  ├─ source/         # 数据源抽象、Wolfx/FAN 解析器、多源管理、合并去重、重连
-│  ├─ history/        # 历史地震来源、解析、Repository、过滤策略
-│  ├─ station/        # 测站来源、模型、Repository、烈度速报解析
+│  ├─ history/        # 历史地震来源、Repository、过滤策略（parser/ 子包：FAN、Wolfx 解析器）
+│  ├─ station/        # 事件观测点来源、模型、Repository（parser/ 子包：CENC 烈度速报解析器）
 │  └─ SettingsStore   # DataStore 设置持久化
 ├─ domain/            # SeismicWaveCalculator、WarningDecisionEngine、RealtimeEventDisplayPolicy
+│  └─ station/        # 测站烈度换算展示
 └─ ui/                # home / detail / settings / about / history / navigation / theme
 ```
 

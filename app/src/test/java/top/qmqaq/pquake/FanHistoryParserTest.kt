@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.qmqaq.pquake.data.history.parser.FanHistoryEndpoint
+import top.qmqaq.pquake.data.history.parser.FanHistoryParser
 import top.qmqaq.pquake.data.model.QuakeEventKind
 
 class FanHistoryParserTest {

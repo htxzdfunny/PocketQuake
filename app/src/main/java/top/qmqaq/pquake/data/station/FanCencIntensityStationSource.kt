@@ -7,9 +7,12 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import top.qmqaq.pquake.data.station.parser.CencIntensityReportSummary
+import top.qmqaq.pquake.data.station.parser.CencIntensityStationParser
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
+import kotlin.math.abs
 
 class FanCencIntensityStationSource(
     private val urls: List<String> = FAN_WS_URLS,
@@ -18,21 +21,49 @@ class FanCencIntensityStationSource(
 ) : SeismicStationSource {
     override val name: String = CencIntensityStationParser.SOURCE_NAME
 
-    override suspend fun fetchFrame(): StationFrame {
+    /**
+     * 回放查询：从烈度速报列表中选择与目标时间（及可选震中位置）最接近的报告。
+     * CENC 烈度速报属于事件详情观测点，回放即按历史事件匹配对应报告。
+     */
+    override suspend fun fetchReplayFrame(query: StationReplayQuery): StationFrame? =
+        fetchFrameForReport(selectReportId = { reports ->
+            reports
+                .filter { report ->
+                    val occurred = report.occurredAtMillis ?: return@filter false
+                    abs(occurred - query.targetTimeMillis) <= query.toleranceMillis
+                }
+                .minByOrNull { report ->
+                    val timeScore = abs((report.occurredAtMillis ?: 0L) - query.targetTimeMillis)
+                    val locationScore = if (query.hasLocation && report.latitude != null && report.longitude != null) {
+                        // 粗略度距离权重：1 度按约 111km、每 km 折算 1s，用于同窗多报告排序
+                        (abs(report.latitude - query.nearLatitude) + abs(report.longitude - query.nearLongitude)) *
+                            111_000L.toDouble()
+                    } else 0.0
+                    timeScore + locationScore.toLong()
+                }
+                ?.id
+        })
+
+    private suspend fun fetchFrameForReport(
+        selectReportId: (List<CencIntensityReportSummary>) -> String?,
+    ): StationFrame? {
         var lastError: Throwable? = null
         for (url in urls) {
-            runCatching { return fetchFrameFrom(url) }
+            runCatching { return fetchFrameFrom(url, selectReportId) }
                 .onFailure { lastError = it }
         }
         throw lastError ?: IllegalStateException("CENC intensity station refresh failed")
     }
 
-    private suspend fun fetchFrameFrom(url: String): StationFrame =
+    private suspend fun fetchFrameFrom(
+        url: String,
+        selectReportId: (List<CencIntensityReportSummary>) -> String?,
+    ): StationFrame? =
         withTimeout(20_000L) {
             suspendCancellableCoroutine { continuation ->
                 val resumed = AtomicBoolean(false)
                 var socket: WebSocket? = null
-                fun finish(result: Result<StationFrame>) {
+                fun finish(result: Result<StationFrame?>) {
                     if (resumed.compareAndSet(false, true)) {
                         socket?.close(1000, "station response received")
                         continuation.resumeWith(result)
@@ -50,9 +81,16 @@ class FanCencIntensityStationSource(
                         override fun onMessage(webSocket: WebSocket, text: String) {
                             when (parser.responseType(text)) {
                                 "cencirlist_response" -> {
-                                    val id = parser.parseLatestReportId(text)
+                                    val reports = runCatching { parser.parseReportList(text) }
+                                        .getOrElse {
+                                            finish(Result.failure(it))
+                                            return
+                                        }
+                                    val id = selectReportId(reports)
                                     if (id != null) {
                                         webSocket.send("""{"type":"cencirdetail","id":"$id"}""")
+                                    } else {
+                                        finish(Result.success(null))
                                     }
                                 }
                                 "cencirdetail_response" -> {

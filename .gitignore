@@ -49,3 +49,7 @@ PLAN.md
 LESSONS_LEARNED.md
 CLAUDE.md
 .claude/
+.cursor/
+
+# Amap dev doc
+amap_doc/

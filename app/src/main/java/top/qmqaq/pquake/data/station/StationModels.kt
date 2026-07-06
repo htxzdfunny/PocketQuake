@@ -32,23 +32,3 @@ data class StationFrame(
     val activeCount: Int = observations.count { it.isActive }
 }
 
-sealed interface StationSourceStatus {
-    val sourceName: String
-
-    data class Updated(
-        override val sourceName: String,
-        val observationCount: Int,
-        val observedAtMillis: Long,
-    ) : StationSourceStatus
-
-    data class Error(
-        override val sourceName: String,
-        val message: String,
-    ) : StationSourceStatus
-}
-
-data class StationRefreshResult(
-    val frame: StationFrame,
-    val statuses: List<StationSourceStatus>,
-)
-

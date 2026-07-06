@@ -4,6 +4,7 @@ import android.content.Context
 import com.amap.api.location.AMapLocation
 import com.amap.api.location.AMapLocationClient
 import com.amap.api.location.AMapLocationClientOption
+import com.amap.apis.utils.core.api.AMapUtilCoreApi
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -13,8 +14,20 @@ class AmapOneShotLocator(
     suspend fun locate(): AutoLocationResult = suspendCancellableCoroutine { continuation ->
         AMapLocationClient.updatePrivacyShow(context, true, true)
         AMapLocationClient.updatePrivacyAgree(context, true)
+        runCatching { AMapUtilCoreApi.setCollectInfoEnable(false) }
 
-        val client = AMapLocationClient(context.applicationContext)
+        val client = try {
+            AMapLocationClient(context.applicationContext)
+        } catch (e: Exception) {
+            continuation.resume(
+                AutoLocationResult.Failure(
+                    code = UNKNOWN_ERROR_CODE,
+                    message = e.message?.takeIf { it.isNotBlank() } ?: "高德定位初始化失败",
+                ),
+            )
+            return@suspendCancellableCoroutine
+        }
+
         val option = AMapLocationClientOption().apply {
             locationMode = AMapLocationClientOption.AMapLocationMode.Hight_Accuracy
             isOnceLocation = true

@@ -3,36 +3,19 @@ package top.qmqaq.pquake.data.station
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * 事件观测点数据入口：按事件时间/震中匹配震后观测帧（如 CENC 烈度速报详情）。
+ * 属于事件详情数据，失败或无匹配时返回 null，不影响实时告警链路。
+ */
 class StationRepository(
-    private val primarySources: List<SeismicStationSource>,
-    private val fallbackSource: SeismicStationSource = MockStationSource(),
+    private val sources: List<SeismicStationSource>,
 ) {
-    suspend fun refreshOnce(): StationRefreshResult = withContext(Dispatchers.IO) {
-        val statuses = mutableListOf<StationSourceStatus>()
-
-        for (source in primarySources) {
-            val frame = runCatching { source.fetchFrame() }
-                .onFailure {
-                    statuses += StationSourceStatus.Error(
-                        sourceName = source.name,
-                        message = it.message ?: "station refresh failed",
-                    )
-                }
-                .getOrNull()
-
-            if (frame != null) {
-                statuses += StationSourceStatus.Updated(source.name, frame.observations.size, frame.observedAtMillis)
-                return@withContext StationRefreshResult(frame, statuses)
+    suspend fun fetchEventObservations(query: StationReplayQuery): StationFrame? =
+        withContext(Dispatchers.IO) {
+            for (source in sources) {
+                val frame = runCatching { source.fetchReplayFrame(query) }.getOrNull()
+                if (frame != null && frame.observations.isNotEmpty()) return@withContext frame
             }
+            null
         }
-
-        val fallbackFrame = fallbackSource.fetchFrame()
-        statuses += StationSourceStatus.Updated(
-            sourceName = fallbackSource.name,
-            observationCount = fallbackFrame.observations.size,
-            observedAtMillis = fallbackFrame.observedAtMillis,
-        )
-        StationRefreshResult(fallbackFrame, statuses)
-    }
 }
-

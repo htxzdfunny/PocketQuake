@@ -105,6 +105,7 @@ fun PocketQuakeNav(
             composable("detail") {
                 val event by viewModel.selectedEvent.collectAsState()
                 val settings by viewModel.settingsState.collectAsState()
+                val eventStations by viewModel.selectedEventStations.collectAsState()
                 if (event != null) {
                     DetailScreen(
                         event = event!!,
@@ -114,6 +115,7 @@ fun PocketQuakeNav(
                         },
                         userLatitude = settings.userLatitude,
                         userLongitude = settings.userLongitude,
+                        stationFrame = eventStations,
                     )
                 }
             }

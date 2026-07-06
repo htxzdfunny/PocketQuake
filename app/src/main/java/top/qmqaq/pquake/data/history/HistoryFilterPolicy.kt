@@ -1,13 +1,22 @@
 package top.qmqaq.pquake.data.history
 
+import top.qmqaq.pquake.data.history.parser.FanHistoryEndpoint
+import top.qmqaq.pquake.data.history.parser.WolfxCencHistoryParser
+
 enum class FssnReceiveType {
     AUTOMATIC_AND_OFFICIAL,
     OFFICIAL_ONLY,
 }
 
+/** 中国地区历史来源默认集合：FAN 三源 + Wolfx CENC 列表。 */
+object HistorySources {
+    val defaultEnabled: Set<String> =
+        FanHistoryEndpoint.defaultEnabled + WolfxCencHistoryParser.SOURCE_NAME
+}
+
 data class HistoryFilterSettings(
     val minMagnitude: Double = 0.0,
-    val enabledSources: Set<String> = FanHistoryEndpoint.defaultEnabled,
+    val enabledSources: Set<String> = HistorySources.defaultEnabled,
     val fssnReceiveType: FssnReceiveType = FssnReceiveType.AUTOMATIC_AND_OFFICIAL,
     val placeWhitelist: String = "",
 )
