@@ -32,7 +32,7 @@ class FanRegionalParser(
         val depthKm = doubleField(data, "depth", "depthKm") ?: 0.0
         val occurredAtMillis = stringField(data, "shockTime", "shock_time", "time")
             ?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
-            ?: System.currentTimeMillis()
+            ?: return ParseResult.Failure("Missing or invalid shockTime in $sourceName message")
 
         val rawEventId = stringField(data, "eventId", "id", "event_id")
             ?: generateRawId(sourceName, occurredAtMillis, latitude, longitude, magnitude)

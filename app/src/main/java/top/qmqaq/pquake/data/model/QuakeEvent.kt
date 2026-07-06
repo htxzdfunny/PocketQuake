@@ -3,6 +3,7 @@ package top.qmqaq.pquake.data.model
 data class QuakeEvent(
     val id: String,
     val source: String,
+    val kind: QuakeEventKind = QuakeEventKind.EEW,
     val epicenter: Epicenter,
     val magnitude: QuakeMagnitude,
     val depthKm: Double,

@@ -31,6 +31,7 @@ import top.qmqaq.pquake.data.source.SourceConfig
 import top.qmqaq.pquake.data.source.SourceMessage
 import top.qmqaq.pquake.data.source.SourceStatus
 import top.qmqaq.pquake.data.source.WolfxEewParser
+import top.qmqaq.pquake.domain.RealtimeEventDisplayPolicy
 import top.qmqaq.pquake.domain.WarningDecisionEngine
 
 class PocketQuakeService : Service() {
@@ -46,6 +47,7 @@ class PocketQuakeService : Service() {
     private lateinit var notifier: QuakeNotifier
     private lateinit var settingsStore: SettingsStore
     private val warningDecisionEngine = WarningDecisionEngine()
+    private val realtimeEventDisplayPolicy = RealtimeEventDisplayPolicy()
     private val ntpTimeSource = NtpTimeSource()
     private val ntpClient = SntpClient()
     private var multiSourceManager: MultiSourceManager? = null
@@ -179,7 +181,7 @@ class PocketQuakeService : Service() {
             },
             onEvent = { event ->
                 AppLog.i(tag, "预警事件: ${event.canonicalId} ${event.magnitude.label} ${event.epicenter.placeName}")
-                ServiceState.updateLatestEvent(event)
+                updateRealtimeDisplayEvent(event)
                 notifyAlertIfFresh(event)
             },
             onFailure = { failure ->
@@ -196,10 +198,24 @@ class PocketQuakeService : Service() {
             }
             is SourceMessage.Event -> {
                 val event = message.event.copy(receivedAtMillis = ntpTimeSource.nowMillis())
-                ServiceState.updateLatestEvent(event)
+                updateRealtimeDisplayEvent(event)
                 notifyAlertIfFresh(event)
             }
             is SourceMessage.ParseFailure -> Unit
+        }
+    }
+
+    private fun updateRealtimeDisplayEvent(event: QuakeEvent) {
+        val now = ntpTimeSource.nowMillis()
+        val selected = realtimeEventDisplayPolicy.selectLatest(
+            current = ServiceState.latestEvent.value,
+            incoming = event,
+            nowMillis = now,
+        )
+        if (selected == event) {
+            ServiceState.updateLatestEvent(event)
+        } else {
+            AppLog.i(tag, "事件仅后台记录不更新首页最近事件: ${event.canonicalId}")
         }
     }
 

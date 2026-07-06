@@ -93,7 +93,7 @@ class EarthquakeEventMerger(
         )
 
         val bestMag = selectBestMagnitude(cached, incoming)
-        val bestEpicenter = selectBestEpicenter(cached, incoming, newReports)
+        val bestEpicenter = selectBestEpicenter(cached, incoming)
         val bestTime = if (abs(incoming.occurredAtMillis - cached.occurredAtMillis) < 60_000L) {
             cached.occurredAtMillis
         } else {
@@ -167,9 +167,10 @@ class EarthquakeEventMerger(
     private fun selectBestEpicenter(
         cached: QuakeEvent,
         incoming: QuakeEvent,
-        reports: List<SourceReport>,
     ): Epicenter {
-        val cachedPriority = reports.minOfOrNull { sourcePriority(it.sourceName) } ?: Int.MAX_VALUE
+        val cachedPriority = cached.sourceReports
+            .minOfOrNull { sourcePriority(it.sourceName) }
+            ?: sourcePriority(cached.source)
         val incomingPriority = sourcePriority(incoming.source)
         return if (incomingPriority < cachedPriority) incoming.epicenter else cached.epicenter
     }

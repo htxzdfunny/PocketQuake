@@ -133,6 +133,7 @@ fun DetailScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     DetailRow("发震时间", formatDetailTimestamp(event.occurredAtMillis))
                     DetailRow("接收时间", formatDetailTimestamp(event.receivedAtMillis))
+                    DetailRow("信息类型", event.kind.displayName)
                     if (event.isMerged) {
                         DetailRow("数据来源", "多来源确认（${event.sourceReports.size}个来源）")
                         event.sourceReports.forEach { report ->

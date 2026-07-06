@@ -27,7 +27,7 @@ class FanCeaParser(
             ?: return ParseResult.Failure("Missing magnitude in FAN CEA message")
         val depth = data.depth?.toDouble() ?: 0.0
         val occurredAtMillis = data.shockTime?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
-            ?: System.currentTimeMillis()
+            ?: return ParseResult.Failure("Missing or invalid shockTime in FAN CEA message")
 
         AppLog.i("FAN-CEA", "[$sourceName] 解析成功: id=$eventId M=$magnitude 位置=$placeName epiIntensity=${data.epiIntensity}")
 

@@ -51,6 +51,21 @@ class FanParserTest {
         assertTrue(result is ParseResult.Failure)
     }
 
+    @Test
+    fun fanCencMissingShockTimeReturnsFailureInsteadOfUsingCurrentTime() {
+        val payload = """{
+            "Data": {
+                "eventId": "AU.no-time",
+                "longitude": 109.37,
+                "latitude": 24.31,
+                "placeName": "广西柳州市柳南区",
+                "magnitude": 5.2
+            }
+        }"""
+        val result = FanCencParser().parse(payload, "FAN-CENC")
+        assertTrue(result is ParseResult.Failure)
+    }
+
     // --- FanCeaParser Skip / Failure ---
 
     @Test
@@ -68,6 +83,21 @@ class FanParserTest {
                 "longitude": 109.37,
                 "latitude": 24.31,
                 "magnitude": 5.4
+            }
+        }"""
+        val result = FanCeaParser().parse(payload, "FAN-CEA")
+        assertTrue(result is ParseResult.Failure)
+    }
+
+    @Test
+    fun fanCeaMissingShockTimeReturnsFailureInsteadOfUsingCurrentTime() {
+        val payload = """{
+            "Data": {
+                "id": "CEA.no-time",
+                "longitude": 101.09,
+                "latitude": 29.43,
+                "placeName": "四川甘孜州雅江县",
+                "magnitude": 4.0
             }
         }"""
         val result = FanCeaParser().parse(payload, "FAN-CEA")
@@ -106,6 +136,21 @@ class FanParserTest {
             }
         }"""
         val result = FanRegionalParser().parse(payload, "FAN-Ningxia")
+        assertTrue(result is ParseResult.Failure)
+    }
+
+    @Test
+    fun fanRegionalMissingShockTimeReturnsFailureInsteadOfUsingCurrentTime() {
+        val payload = """{
+            "Data": {
+                "longitude": 108.37,
+                "latitude": 23.82,
+                "placeName": "广西来宾市",
+                "magnitude": 3.6,
+                "depth": 10
+            }
+        }"""
+        val result = FanRegionalParser().parse(payload, "FAN-Guangxi")
         assertTrue(result is ParseResult.Failure)
     }
 

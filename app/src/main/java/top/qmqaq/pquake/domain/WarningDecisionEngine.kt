@@ -1,6 +1,7 @@
 package top.qmqaq.pquake.domain
 
 import top.qmqaq.pquake.data.model.QuakeEvent
+import top.qmqaq.pquake.data.model.QuakeEventKind
 
 data class WarningDecision(
     val shouldNotify: Boolean,
@@ -15,6 +16,13 @@ class WarningDecisionEngine(
         event: QuakeEvent,
         nowMillis: Long = System.currentTimeMillis(),
     ): WarningDecision {
+        if (event.kind == QuakeEventKind.HISTORY) {
+            return WarningDecision(
+                shouldNotify = false,
+                reason = "历史地震信息不进入实时预警通知链路",
+            )
+        }
+
         val ageMillis = nowMillis - event.occurredAtMillis
 
         if (ageMillis < -maxFutureClockSkewMillis) {

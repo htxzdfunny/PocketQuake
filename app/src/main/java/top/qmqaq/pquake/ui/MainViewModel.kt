@@ -11,7 +11,16 @@ import top.qmqaq.pquake.core.service.ServiceState
 import top.qmqaq.pquake.core.time.NtpDefaults
 import top.qmqaq.pquake.core.time.NtpTimeStatus
 import top.qmqaq.pquake.data.SettingsStore
+import top.qmqaq.pquake.data.history.HistoricalQuakeEvent
+import top.qmqaq.pquake.data.history.FanHistoryEndpoint
+import top.qmqaq.pquake.data.history.FanWebSocketHistorySource
+import top.qmqaq.pquake.data.history.HistoryRepository
+import top.qmqaq.pquake.data.history.HistorySourceStatus
 import top.qmqaq.pquake.data.model.QuakeEvent
+import top.qmqaq.pquake.data.station.FanCencIntensityStationSource
+import top.qmqaq.pquake.data.station.StationFrame
+import top.qmqaq.pquake.data.station.StationRepository
+import top.qmqaq.pquake.data.station.StationSourceStatus
 import top.qmqaq.pquake.data.source.SourceStatus
 
 data class SettingsUiState(
@@ -32,8 +41,33 @@ data class AutoLocationUiState(
     val error: String? = null,
 )
 
+data class HistoryUiState(
+    val events: List<HistoricalQuakeEvent> = emptyList(),
+    val statuses: List<HistorySourceStatus> = emptyList(),
+    val refreshing: Boolean = false,
+    val minMagnitude: Double = 3.0,
+    val sourceOptions: Set<String> = FanHistoryEndpoint.defaultEnabled,
+    val enabledSources: Set<String> = FanHistoryEndpoint.defaultEnabled,
+)
+
+data class StationUiState(
+    val frame: StationFrame? = null,
+    val statuses: List<StationSourceStatus> = emptyList(),
+    val refreshing: Boolean = false,
+)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsStore = SettingsStore(application)
+    private val historyRepository = HistoryRepository(
+        sources = listOf(
+            FanWebSocketHistorySource.cenc(),
+            FanWebSocketHistorySource.fssn(),
+            FanWebSocketHistorySource.cwa(),
+        ),
+    )
+    private val stationRepository = StationRepository(
+        primarySources = listOf(FanCencIntensityStationSource()),
+    )
 
     val isServiceRunning: StateFlow<Boolean> = ServiceState.isRunning
     val sourceStatus: StateFlow<SourceStatus?> = ServiceState.sourceStatus
@@ -52,6 +86,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _autoLocationState = MutableStateFlow(AutoLocationUiState())
     val autoLocationState: StateFlow<AutoLocationUiState> = _autoLocationState.asStateFlow()
+
+    private val _historyState = MutableStateFlow(HistoryUiState())
+    val historyState: StateFlow<HistoryUiState> = _historyState.asStateFlow()
+
+    private val _stationState = MutableStateFlow(StationUiState())
+    val stationState: StateFlow<StationUiState> = _stationState.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -116,6 +156,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _settingsState.value = _settingsState.value.copy(ntpServer = value)
             }
         }
+        refreshHistory()
+        refreshStations()
     }
 
     fun selectEvent(event: QuakeEvent) {
@@ -185,6 +227,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateNtpServer(server: String) {
         viewModelScope.launch { settingsStore.setNtpServer(server) }
+    }
+
+    fun updateHistoryMinMagnitude(value: Double) {
+        _historyState.value = _historyState.value.copy(minMagnitude = value)
+        refreshHistory()
+    }
+
+    fun toggleHistorySource(source: String, enabled: Boolean) {
+        val current = _historyState.value.enabledSources
+        val next = if (enabled) current + source else current - source
+        _historyState.value = _historyState.value.copy(enabledSources = next)
+        refreshHistory()
+    }
+
+    fun refreshHistory() {
+        viewModelScope.launch {
+            val state = _historyState.value
+            _historyState.value = state.copy(refreshing = true)
+            val result = historyRepository.refresh(
+                minMagnitude = state.minMagnitude,
+                enabledSources = state.enabledSources,
+            )
+            _historyState.value = _historyState.value.copy(
+                events = result.events,
+                statuses = result.statuses,
+                refreshing = false,
+            )
+        }
+    }
+
+    fun refreshStations() {
+        viewModelScope.launch {
+            _stationState.value = _stationState.value.copy(refreshing = true)
+            val result = stationRepository.refreshOnce()
+            _stationState.value = StationUiState(
+                frame = result.frame,
+                statuses = result.statuses,
+                refreshing = false,
+            )
+        }
     }
 
     companion object {

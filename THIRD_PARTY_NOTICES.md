@@ -19,7 +19,7 @@ PocketQuake is licensed under the Apache License, Version 2.0. This file records
 
 ## External Data Sources and Network Services
 
-PocketQuake may connect to external earthquake information services, including Wolfx, FAN Studio, CENC/CEA-related public feeds, P2PQuake-related public ecosystems, and other compatible WebSocket or HTTP data sources.
+PocketQuake may connect to external earthquake information services, including Wolfx, FAN Studio, CENC/CEA/CWA-related public feeds, and other compatible China-region WebSocket or HTTP data sources.
 
 These services are not bundled with this repository. Their data, availability, rate limits, redistribution permissions, accuracy, and continuity are governed by their respective providers. PocketQuake is not an official government or earthquake agency client, and all earthquake information should be treated as auxiliary reference only.
 

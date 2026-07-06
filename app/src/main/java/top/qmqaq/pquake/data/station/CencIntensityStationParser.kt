@@ -1,0 +1,86 @@
+package top.qmqaq.pquake.data.station
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import top.qmqaq.pquake.data.source.QuakeTimeParser
+
+class CencIntensityStationParser(
+    private val json: Json = Json { ignoreUnknownKeys = true },
+) {
+    fun parseLatestReportId(rawMessage: String): String? {
+        val root = json.decodeFromString(JsonObject.serializer(), rawMessage)
+        if (stringField(root, "type") != "cencirlist_response") return null
+        val data = root["Data"]?.jsonArray ?: return null
+        return data.firstOrNull()?.jsonObject?.let { stringField(it, "id") }
+    }
+
+    fun parseDetail(rawMessage: String): StationFrame {
+        val root = json.decodeFromString(JsonObject.serializer(), rawMessage)
+        require(stringField(root, "type") == "cencirdetail_response") { "Not a CENC intensity detail response." }
+        val data = root["Data"]?.jsonObject ?: error("Missing Data in CENC intensity detail.")
+        val observedAt = stringField(data, "eventTime", "shockTime", "reportTime")
+            ?.let { QuakeTimeParser.parseChinaStandardTimeToEpochMillis(it) }
+            ?: System.currentTimeMillis()
+        val stations = stationArray(data["instrument_intensity_json"])
+        return StationFrame(
+            source = SOURCE_NAME,
+            observedAtMillis = observedAt,
+            observations = stations.map { item ->
+                val id = stringField(item, "stID", "stationId", "id") ?: "unknown"
+                val latitude = doubleField(item, "stla", "latitude", "lat") ?: 0.0
+                val longitude = doubleField(item, "stlo", "longitude", "lng", "lon") ?: 0.0
+                val intensity = doubleField(item, "INT", "intensity", "i", "I") ?: 0.0
+                StationObservation(
+                    station = SeismicStation(
+                        id = id,
+                        source = SOURCE_NAME,
+                        latitude = latitude,
+                        longitude = longitude,
+                        name = stringField(item, "stName", "name") ?: id,
+                    ),
+                    observedAtMillis = observedAt,
+                    rawValue = intensity.toString(),
+                    intensity = intensity,
+                    isActive = intensity >= ACTIVE_INTENSITY,
+                )
+            },
+        )
+    }
+
+    fun responseType(rawMessage: String): String? =
+        runCatching {
+            stringField(json.decodeFromString(JsonObject.serializer(), rawMessage), "type")
+        }.getOrNull()
+
+    private fun stationArray(element: JsonElement?): List<JsonObject> {
+        return when (element) {
+            is JsonArray -> element.mapNotNull { it.jsonObject }
+            else -> emptyList()
+        }
+    }
+
+    private fun stringField(obj: JsonObject, vararg names: String): String? {
+        for (name in names) {
+            obj[name]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return null
+    }
+
+    private fun doubleField(obj: JsonObject, vararg names: String): Double? {
+        for (name in names) {
+            obj[name]?.jsonPrimitive?.doubleOrNull?.let { return it }
+        }
+        return null
+    }
+
+    companion object {
+        const val SOURCE_NAME = "FAN-CENC-IR"
+        private const val ACTIVE_INTENSITY = 3.0
+    }
+}

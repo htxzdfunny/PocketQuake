@@ -88,7 +88,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                         text = "· kanameishi — 多源地震信息整合参考\n" +
                                 "· SREV (scratch-realtime-earthquake-viewer) — 音效参考\n" +
                                 "· 地牛 Wake Up! (eew.earthquake.tw) — 中文倒计时播报素材\n" +
-                                "· Wolfx/FAN/P2PQuake 等公开数据生态",
+                                "· Wolfx/FAN/CENC/CEA/CWA 等中国地区公开数据生态",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

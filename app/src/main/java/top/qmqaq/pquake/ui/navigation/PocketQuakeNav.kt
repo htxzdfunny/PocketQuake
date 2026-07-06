@@ -27,6 +27,7 @@ import top.qmqaq.pquake.ui.MainViewModel
 import top.qmqaq.pquake.ui.about.AboutScreen
 import top.qmqaq.pquake.ui.detail.DetailScreen
 import top.qmqaq.pquake.ui.home.HomeScreen
+import top.qmqaq.pquake.ui.history.InformationScreen
 import top.qmqaq.pquake.ui.settings.SettingsScreen
 
 data class NavItem(
@@ -54,6 +55,7 @@ fun PocketQuakeNav(
 
     val bottomNavItems = listOf(
         NavItem("home", "首页", Icons.Default.Home),
+        NavItem("info", "信息", Icons.Default.Info),
         NavItem("settings", "设置", Icons.Default.Settings),
         NavItem("about", "关于", Icons.Default.Info),
     )
@@ -114,6 +116,15 @@ fun PocketQuakeNav(
                         userLongitude = settings.userLongitude,
                     )
                 }
+            }
+            composable("info") {
+                InformationScreen(
+                    viewModel = viewModel,
+                    onHistoryEventClick = { historyEvent ->
+                        viewModel.selectEvent(historyEvent.toQuakeEvent())
+                        navController.navigate("detail")
+                    },
+                )
             }
             composable("settings") {
                 SettingsScreen(

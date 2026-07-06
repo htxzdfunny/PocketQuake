@@ -183,4 +183,24 @@ class EarthquakeEventMergerTest {
         assertTrue(result is MergeDecision.Updated)
         assertEquals(1, (result as MergeDecision.Updated).event.updateCount)
     }
+
+    @Test
+    fun higherPriorityIncomingSourceReplacesLowerPriorityEpicenter() {
+        val merger = EarthquakeEventMerger()
+        merger.process(makeEvent(
+            id = "Wolfx-CENC_first",
+            source = "Wolfx-CENC",
+            placeName = "31.2, 103.8",
+        ))
+
+        val result = merger.process(makeEvent(
+            id = "FAN-CENC_second",
+            source = "FAN-CENC",
+            placeName = "四川阿坝州汶川县",
+            magnitude = 5.9,
+        ))
+
+        assertTrue(result is MergeDecision.Updated)
+        assertEquals("四川阿坝州汶川县", (result as MergeDecision.Updated).event.epicenter.placeName)
+    }
 }
